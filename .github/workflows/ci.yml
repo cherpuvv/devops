@@ -1,0 +1,42 @@
+name: FastAPI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build Docker image
+        run: docker compose build
+
+      - name: Start service and wait for healthcheck
+        run: docker compose up --detach --wait --wait-timeout 60
+
+      - name: Check API endpoints
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8000/
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop service
+        if: always()
+        run: docker compose down --volumes --remove-orphans
